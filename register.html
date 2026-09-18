@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registration</title>
+
+    <link rel="stylesheet" href="./styles/index.css">
+    <script
+        src="https://unpkg.com/just-validate@latest/dist/just-validate.production.min.js"
+        defer
+    ></script>
+    <script src="./register.js" defer></script>
+</head>
+<body>
+    <main class="register">
+        <h1 class="register__title">Create account</h1>
+        <form class="register__form" data-js-register-form novalidate>
+            <div class="register__field">
+                <label class="register__label" for="username">
+                    Username
+                </label>
+                <input
+                    class="register__input"
+                    id="username"
+                    name="username"
+                    type="text"
+                    autocomplete="username"
+                    data-js-register-username
+                >
+            </div>
+
+            <div class="register__field">
+                <label class="register__label" for="password">
+                    Password
+                </label>
+                <input
+                    class="register__input"
+                    id="password"
+                    name="password"
+                    type="password"
+                    autocomplete="new-password"
+                    data-js-register-password
+                >
+            </div>
+
+            <div class="register__field">
+                <label class="register__label" for="password-confirmation">
+                    Repeat password
+                </label>
+                <input
+                    class="register__input"
+                    id="password-confirmation"
+                    name="passwordConfirmation"
+                    type="password"
+                    autocomplete="new-password"
+                    data-js-register-password-confirmation
+                >
+            </div>
+
+            <p
+                class="register__status"
+                role="status"
+                aria-live="polite"
+                data-js-register-status
+            ></p>
+
+            <button class="button register__submit" type="submit">
+                Create account
+            </button>
+        </form>
+
+        <a class="register__back-link" href="./index.html">
+            Back to sign in
+        </a>
+    </main>
+</body>
+</html>

@@ -13,6 +13,7 @@ class Todo {
         itemLabel: '[data-js-todo-item-label]',
         itemDeleteButton: '[data-js-todo-item-delete-button]',
         emptyMessage: '[data-js-todo-empty-message]',
+        serverError: '[data-js-todo-server-error]',
     }
 
 
@@ -23,10 +24,12 @@ class Todo {
     }
 
 
-    localStorageKey = 'todo-items'
+    tasksCollection = 'TODO_tasks'
 
 
-    constructor() {
+    constructor(user, authToken) {
+        this.user = user
+        this.authToken = authToken
         this.rootElement = document.querySelector(this.selectors.root)
         this.newTaskFormElement = this.rootElement.querySelector(this.selectors.newTaskForm)
         this.newTaskInputElement = this.rootElement.querySelector(this.selectors.newTaskInput)
@@ -36,37 +39,63 @@ class Todo {
         this.deleteAllButtonElement = this.rootElement.querySelector(this.selectors.deleteAllButton)
         this.listElement = this.rootElement.querySelector(this.selectors.list)
         this.emptyMessageElement = this.rootElement.querySelector(this.selectors.emptyMessage)
+        this.serverErrorElement = this.rootElement.querySelector(this.selectors.serverError)
         this.state = {
-            items: this.getItemsFromLocalStorage(),
-            filteredItems: null,
+            items: [],
             searchQuery: '',
         }
         this.render()
         this.bindEvents()
+        this.loadItems()
     }
 
 
-    getItemsFromLocalStorage() {
-        const rawData = localStorage.getItem(this.localStorageKey)
+    async request(path, options = {}) {
+        const response = await fetch(`${pocketBaseUrl}${path}`, {
+            ...options,
+            headers: {
+                Authorization: this.authToken,
+                ...options.headers,
+            },
+        })
 
-        if(!rawData) {
-            return []
+        if (response.status === 401) {
+            localStorage.removeItem(authStorageKey)
+            window.location.replace('./index.html')
+            throw new Error('Your session has expired')
         }
 
+        const result = response.status === 204
+            ? null
+            : await response.json()
+
+        if (!response.ok) {
+            throw new Error(result?.message ?? 'PocketBase request failed')
+        }
+
+        return result
+    }
+
+    showError(message = '') {
+        this.serverErrorElement.textContent = message
+    }
+
+    async loadItems() {
         try {
-            const parsedData = JSON.parse(rawData)
-            return Array.isArray(parsedData) ? parsedData : []
-        } catch {
-            console.error('Todo items parse error')
-            return []
-        }
-    }
+            const query = new URLSearchParams({
+                perPage: '200',
+                sort: 'created',
+            })
+            const result = await this.request(
+                `/api/collections/${this.tasksCollection}/records?${query}`
+            )
 
-    saveItemsToLocalStorage() {
-        localStorage.setItem(
-            this.localStorageKey,
-            JSON.stringify(this.state.items)
-        )
+            this.state.items = result.items
+            this.showError()
+            this.render()
+        } catch (error) {
+            this.showError(error.message)
+        }
     }
 
     render() {
@@ -78,7 +107,12 @@ class Todo {
         )
 
 
-        const items = this.state.filteredItems ?? this.state.items
+        const query = this.state.searchQuery.toLocaleLowerCase()
+        const items = query
+            ? this.state.items.filter(({ title }) =>
+                title.toLocaleLowerCase().includes(query)
+            )
+            : this.state.items
 
         this.listElement.innerHTML = items.map(({ id, title, isChecked }) => `
             <li class="todo__item todo-item" data-js-todo-item>
@@ -111,11 +145,11 @@ class Todo {
         `).join('')
 
 
-        const isEmptyFiltredItems = this.state.filteredItems?.length === 0
+        const isEmptyFilteredItems = query.length > 0 && items.length === 0
         const isEmptyItems = this.state.items.length === 0
 
         this.emptyMessageElement.textContent =
-            isEmptyFiltredItems ? 'Tasks not found'
+            isEmptyFilteredItems ? 'Tasks not found'
                 : isEmptyItems ? 'There are no tasks yet'
                     : ''
     }
@@ -127,75 +161,86 @@ class Todo {
         return element.innerHTML
     }
 
-    addItem(title) {
-        this.state.items.push({
-            id: globalThis.crypto?.randomUUID?.() ?? Date.now().toString(),
-            title,
-            isChecked: false,
-        })
-        this.saveItemsToLocalStorage()
+    async addItem(title) {
+        const item = await this.request(
+            `/api/collections/${this.tasksCollection}/records`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    title,
+                    isChecked: false,
+                    owner: this.user.id,
+                }),
+            }
+        )
+
+        this.state.items.push(item)
+    }
+
+    async deleteItem(id) {
+        await this.request(
+            `/api/collections/${this.tasksCollection}/records/${encodeURIComponent(id)}`,
+            {
+                method: 'DELETE',
+            }
+        )
+
+        this.state.items = this.state.items.filter((item) => item.id !== id)
+        this.showError()
         this.render()
     }
 
-    deleteItem(id) {
-        this.state.items = this.state.items.filter((item) => item.id !== id)
-        this.saveItemsToLocalStorage()
+    async toggleCheckedState(id) {
+        const currentItem = this.state.items.find((item) => item.id === id)
 
-        if (this.state.searchQuery) {
-            this.filter()
-        } else {
-            this.render()
+        if (!currentItem) {
+            return
         }
-    }
 
-    toggleCheckedState(id) {
-        this.state.items = this.state.items.map((item) => {
-            if (item.id === id) {
-                return {
-                    ...item,
-                    isChecked: !item.isChecked,
-                }
+        const updatedItem = await this.request(
+            `/api/collections/${this.tasksCollection}/records/${encodeURIComponent(id)}`,
+            {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    isChecked: !currentItem.isChecked,
+                }),
             }
+        )
 
-            return item
+        this.state.items = this.state.items.map((item) => {
+            return item.id === id ? updatedItem : item
         })
-
-        this.saveItemsToLocalStorage()
-
-        if (this.state.searchQuery) {
-            this.filter()
-        } else {
-            this.render()
-        }
-    }
-
-    filter() {
-        const queryFormatted = this.state.searchQuery.toLocaleLowerCase()
-        this.state.filteredItems = this.state.items.filter(({ title }) => {
-            const titleFormatted = title.toLowerCase()
-
-            return titleFormatted.includes(queryFormatted)
-        })
+        this.showError()
         this.render()
     }
 
     resetFilter() {
-        this.state.filteredItems = null
         this.state.searchQuery = ''
         this.searchTaskInputElement.value = ''
         this.render()
     }
 
-    onNewTaskFormSubmit = (event) => {
+    onNewTaskFormSubmit = async (event) => {
         event.preventDefault()
 
         const newTodoItemTitle = this.newTaskInputElement.value
 
         if(newTodoItemTitle.trim().length > 0) {
-            this.addItem(newTodoItemTitle.trim())
-            this.resetFilter()
-            this.newTaskInputElement.value = ''
-            this.newTaskInputElement.focus()
+            try {
+                await this.addItem(newTodoItemTitle.trim())
+                this.showError()
+                this.resetFilter()
+                this.newTaskInputElement.value = ''
+                this.newTaskInputElement.focus()
+            } catch (error) {
+                this.showError(error.message)
+            }
         }
     }
 
@@ -204,43 +249,70 @@ class Todo {
     }
 
     onSearchTaskInputChange = ({ target }) => {
-        const value = target.value.trim()
-
-        if (value.length > 0) {
-            this.state.searchQuery = value
-            this.filter()
-        } else {
-            this.resetFilter()
-        }
+        this.state.searchQuery = target.value.trim()
+        this.render()
     }
 
-    onDeleteAllButtonClick = () => {
+    onDeleteAllButtonClick = async () => {
         const isConfirmed = confirm('Are you sure you want to delete all?')
 
         if(isConfirmed) {
-            this.state.items = []
-            this.saveItemsToLocalStorage()
-            this.resetFilter()
+            try {
+                await Promise.all(
+                    this.state.items.map(({ id }) =>
+                        this.request(
+                            `/api/collections/${this.tasksCollection}/records/${encodeURIComponent(id)}`,
+                            {
+                                method: 'DELETE',
+                            }
+                        )
+                    )
+                )
+
+                this.state.items = []
+                this.showError()
+                this.resetFilter()
+            } catch (error) {
+                this.showError(error.message)
+                await this.loadItems()
+            }
         }
     }
 
     onClick = ({ target }) => {
-        if (target.matches(this.selectors.itemDeleteButton)) {
-            const itemElement = target.closest(this.selectors.item)
-            const itemCheckboxElement = itemElement.querySelector(this.selectors.itemCheckbox)
+        const deleteButtonElement = target.closest(
+            this.selectors.itemDeleteButton
+        )
 
-            itemElement.classList.add(this.stateClasses.isDisappearing)
-
-            setTimeout(() => {
-                this.deleteItem(itemCheckboxElement.id)
-            }, 400)
+        if (!deleteButtonElement) {
+            return
         }
+
+        const itemElement = deleteButtonElement.closest(this.selectors.item)
+        const itemCheckboxElement = itemElement.querySelector(
+            this.selectors.itemCheckbox
+        )
+
+        itemElement.classList.add(this.stateClasses.isDisappearing)
+
+        setTimeout(async () => {
+            try {
+                await this.deleteItem(itemCheckboxElement.id)
+            } catch (error) {
+                this.showError(error.message)
+                this.render()
+            }
+        }, 400)
     }
 
-    onChange = ({ target }) => {
+    onChange = async ({ target }) => {
         if (target.matches(this.selectors.itemCheckbox)) {
-            this.toggleCheckedState(target.id)
-
+            try {
+                await this.toggleCheckedState(target.id)
+            } catch (error) {
+                this.showError(error.message)
+                this.render()
+            }
         }
     }
 
@@ -254,5 +326,84 @@ class Todo {
     }
 }
 
+const pocketBaseUrl = 'http://127.0.0.1:8090'
+const usersCollection = 'TODO_users'
+const authStorageKey = 'todo-auth'
 
-new Todo()
+const getStoredAuth = () => {
+    try {
+        return JSON.parse(localStorage.getItem(authStorageKey))
+    } catch {
+        localStorage.removeItem(authStorageKey)
+        return null
+    }
+}
+
+const refreshAuthentication = async () => {
+    const authData = getStoredAuth()
+
+    if (!authData?.token) {
+        window.location.replace('./index.html')
+        return null
+    }
+
+    try {
+        const response = await fetch(
+            `${pocketBaseUrl}/api/collections/${usersCollection}/auth-refresh`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: authData.token,
+                },
+            }
+        )
+
+        if (!response.ok) {
+            localStorage.removeItem(authStorageKey)
+            window.location.replace('./index.html')
+            return null
+        }
+
+        const result = await response.json()
+
+        localStorage.setItem(
+            authStorageKey,
+            JSON.stringify({ token: result.token, user: result.record })
+        )
+
+        return {
+            token: result.token,
+            user: result.record,
+        }
+    } catch {
+        window.location.replace('./index.html?error=server')
+        return null
+    }
+}
+
+const init = async () => {
+    const authData = await refreshAuthentication()
+
+    if (!authData) {
+        return
+    }
+
+    const usernameElement = document.querySelector(
+        '[data-js-current-username]'
+    )
+    const logoutButtonElement = document.querySelector(
+        '[data-js-logout-button]'
+    )
+
+    usernameElement.textContent = authData.user.username
+
+    logoutButtonElement.addEventListener('click', () => {
+        localStorage.removeItem(authStorageKey)
+        window.location.replace('./index.html')
+    })
+
+    document.body.classList.remove('is-auth-pending')
+    new Todo(authData.user, authData.token)
+}
+
+init()

@@ -8,6 +8,10 @@ body {
     background-color: var(--color-gray-1);
 }
 
+body.is-auth-pending {
+    visibility: hidden;
+}
+
 input,
 label,
 button {

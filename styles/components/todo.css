@@ -12,12 +12,47 @@
     box-shadow: var(--box-shadow);
 }
 
+.todo__header,
+.todo__account {
+    display: flex;
+    align-items: center;
+}
+
+.todo__header {
+    justify-content: space-between;
+    column-gap: 16px;
+}
+
+.todo__account {
+    column-gap: 8px;
+    font-size: 14px;
+}
+
 .todo__title {
-    text-align: center;
     font-size: 24px;
     font-weight: 600;
     line-height: 1.2;
     letter-spacing: -0.02em;
+}
+
+.todo__logout-button {
+    padding: 0;
+    color: var(--color-gray-4);
+    background-color: transparent;
+    border: none;
+}
+
+.todo__logout-button:hover {
+    color: var(--color-dark-2);
+}
+
+.todo__server-error {
+    color: #b42318;
+    font-size: 14px;
+}
+
+.todo__server-error:empty {
+    display: none;
 }
 
 .todo__form {
@@ -56,6 +91,14 @@
 .todo__empty-message {
    &:empty {
         display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    .todo__header {
+        align-items: flex-start;
+        flex-direction: column;
+        row-gap: 8px;
     }
 }
 
