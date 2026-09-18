@@ -50,16 +50,17 @@
     font-size: 12px;
 }
 
+.register__error:empty,
+.register__status:empty {
+    display: none;
+}
+
 .register__status {
     color: #067647;
 }
 
 .register__status.is-error {
     color: #b42318;
-}
-
-.register__status:empty {
-    display: none;
 }
 
 .register__submit {

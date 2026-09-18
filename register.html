@@ -6,10 +6,6 @@
     <title>Registration</title>
 
     <link rel="stylesheet" href="./styles/index.css">
-    <script
-        src="https://unpkg.com/just-validate@latest/dist/just-validate.production.min.js"
-        defer
-    ></script>
     <script src="./register.js" defer></script>
 </head>
 <body>
@@ -26,8 +22,15 @@
                     name="username"
                     type="text"
                     autocomplete="username"
+                    aria-describedby="username-error"
                     data-js-register-username
                 >
+                <p
+                    class="register__error"
+                    id="username-error"
+                    aria-live="polite"
+                    data-js-register-username-error
+                ></p>
             </div>
 
             <div class="register__field">
@@ -40,8 +43,15 @@
                     name="password"
                     type="password"
                     autocomplete="new-password"
+                    aria-describedby="password-error"
                     data-js-register-password
                 >
+                <p
+                    class="register__error"
+                    id="password-error"
+                    aria-live="polite"
+                    data-js-register-password-error
+                ></p>
             </div>
 
             <div class="register__field">
@@ -54,8 +64,15 @@
                     name="passwordConfirmation"
                     type="password"
                     autocomplete="new-password"
+                    aria-describedby="password-confirmation-error"
                     data-js-register-password-confirmation
                 >
+                <p
+                    class="register__error"
+                    id="password-confirmation-error"
+                    aria-live="polite"
+                    data-js-register-password-confirmation-error
+                ></p>
             </div>
 
             <p

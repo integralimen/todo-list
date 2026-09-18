@@ -6,10 +6,6 @@
     <title>Sign in</title>
 
     <link rel="stylesheet" href="./styles/index.css">
-    <script
-        src="https://unpkg.com/just-validate@latest/dist/just-validate.production.min.js"
-        defer
-    ></script>
     <script src="./login.js" defer></script>
 </head>
 <body>
@@ -27,8 +23,15 @@
                     name="username"
                     type="text"
                     autocomplete="username"
+                    aria-describedby="login-username-error"
                     data-js-login-username
                 >
+                <p
+                    class="login__error"
+                    id="login-username-error"
+                    aria-live="polite"
+                    data-js-login-username-error
+                ></p>
             </div>
 
             <div class="login__field">
@@ -41,8 +44,15 @@
                     name="password"
                     type="password"
                     autocomplete="current-password"
+                    aria-describedby="login-password-error"
                     data-js-login-password
                 >
+                <p
+                    class="login__error"
+                    id="login-password-error"
+                    aria-live="polite"
+                    data-js-login-password-error
+                ></p>
             </div>
 
             <p

@@ -1,7 +1,9 @@
 const selectors = {
     form: '[data-js-login-form]',
     username: '[data-js-login-username]',
+    usernameError: '[data-js-login-username-error]',
     password: '[data-js-login-password]',
+    passwordError: '[data-js-login-password-error]',
     submitButton: 'button[type="submit"]',
     status: '[data-js-login-status]',
 }
@@ -12,7 +14,9 @@ const authStorageKey = 'todo-auth'
 
 const formElement = document.querySelector(selectors.form)
 const usernameElement = formElement.querySelector(selectors.username)
+const usernameErrorElement = formElement.querySelector(selectors.usernameError)
 const passwordElement = formElement.querySelector(selectors.password)
+const passwordErrorElement = formElement.querySelector(selectors.passwordError)
 const submitButtonElement = formElement.querySelector(selectors.submitButton)
 const statusElement = formElement.querySelector(selectors.status)
 
@@ -64,67 +68,105 @@ const restoreSession = async () => {
     }
 }
 
-const validation = new window.JustValidate(formElement, {
-    errorFieldCssClass: 'is-invalid',
-    errorLabelCssClass: 'login__error',
-    focusInvalidField: true,
-})
+const fieldElements = new Map([
+    [usernameElement, usernameErrorElement],
+    [passwordElement, passwordErrorElement],
+])
 
-validation
-    .addField(usernameElement, [
-        {
-            rule: 'required',
-            errorMessage: 'Enter your username',
-        },
-    ])
-    .addField(passwordElement, [
-        {
-            rule: 'required',
-            errorMessage: 'Enter your password',
-        },
-    ])
-    .onSuccess(async (event) => {
-        event.preventDefault()
+const setFieldError = (inputElement, errorElement, message) => {
+    inputElement.classList.add('is-invalid')
+    inputElement.setAttribute('aria-invalid', 'true')
+    errorElement.textContent = message
+}
 
-        submitButtonElement.disabled = true
-        formElement.setAttribute('aria-busy', 'true')
-        statusElement.textContent = 'Signing in...'
+const clearFieldError = (inputElement, errorElement) => {
+    inputElement.classList.remove('is-invalid')
+    inputElement.removeAttribute('aria-invalid')
+    errorElement.textContent = ''
+}
 
-        try {
-            const response = await fetch(
-                `${pocketBaseUrl}/api/collections/${usersCollection}/auth-with-password`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        identity: usernameElement.value.trim(),
-                        password: passwordElement.value,
-                    }),
-                }
-            )
-
-            const result = await response.json()
-
-            if (!response.ok) {
-                throw new Error('Invalid username or password')
-            }
-
-            saveAuth(result)
-            window.location.replace('./todo.html')
-        } catch (error) {
-            statusElement.textContent =
-                error instanceof TypeError
-                    ? 'Cannot connect to PocketBase. Check that the server is running.'
-                    : error.message
-        } finally {
-            submitButtonElement.disabled = false
-            formElement.removeAttribute('aria-busy')
-        }
+const validateForm = () => {
+    fieldElements.forEach((errorElement, inputElement) => {
+        clearFieldError(inputElement, errorElement)
     })
 
-formElement.addEventListener('input', () => {
+    const invalidFields = []
+
+    if (!usernameElement.value.trim()) {
+        setFieldError(
+            usernameElement,
+            usernameErrorElement,
+            'Enter your username'
+        )
+        invalidFields.push(usernameElement)
+    }
+
+    if (!passwordElement.value) {
+        setFieldError(
+            passwordElement,
+            passwordErrorElement,
+            'Enter your password'
+        )
+        invalidFields.push(passwordElement)
+    }
+
+    invalidFields[0]?.focus()
+
+    return invalidFields.length === 0
+}
+
+formElement.addEventListener('submit', async (event) => {
+    event.preventDefault()
+
+    if (!validateForm()) {
+        return
+    }
+
+    submitButtonElement.disabled = true
+    formElement.setAttribute('aria-busy', 'true')
+    statusElement.textContent = 'Signing in...'
+
+    try {
+        const response = await fetch(
+            `${pocketBaseUrl}/api/collections/${usersCollection}/auth-with-password`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    identity: usernameElement.value.trim(),
+                    password: passwordElement.value,
+                }),
+            }
+        )
+
+        const result = await response.json()
+
+        if (!response.ok) {
+            throw new Error('Invalid username or password')
+        }
+
+        saveAuth(result)
+        window.location.replace('./todo.html')
+    } catch (error) {
+        statusElement.textContent =
+            error instanceof TypeError
+                ? 'Cannot connect to PocketBase. Check that the server is running.'
+                : error.message
+    } finally {
+        submitButtonElement.disabled = false
+        formElement.removeAttribute('aria-busy')
+    }
+})
+
+formElement.addEventListener('input', (event) => {
+    const errorElement = fieldElements.get(event.target)
+
+    if (errorElement) {
+        clearFieldError(event.target, errorElement)
+    }
+
     statusElement.textContent = ''
 })
 

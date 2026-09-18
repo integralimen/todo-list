@@ -1,13 +1,12 @@
 # Todo List
 
-A learning project built with HTML, CSS, JavaScript, JustValidate, and
-PocketBase. Users can create an account, sign in, and manage a private list of
-tasks.
+A learning project built with HTML, CSS, vanilla JavaScript, and PocketBase.
+Users can create an account, sign in, and manage a private list of tasks.
 
 ## Features
 
 - User registration and sign-in
-- Client-side form validation with JustValidate
+- Client-side form validation written in vanilla JavaScript
 - Username validation: 3–20 letters, numbers, or underscores
 - Password validation: at least 8 characters, including a letter and a number
 - Password confirmation validation
@@ -22,7 +21,6 @@ tasks.
 - HTML5
 - CSS3
 - Vanilla JavaScript
-- [JustValidate](https://just-validate.dev/)
 - [PocketBase](https://pocketbase.io/)
 - Docker (optional, for backend deployment)
 
